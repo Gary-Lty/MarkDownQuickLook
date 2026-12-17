@@ -17,8 +17,20 @@ constexpr wchar_t site[]=L"https://native.invalid/";
 constexpr UINT Pick=WM_APP+1, Finish=WM_APP+2, BrowserFallback=WM_APP+3, Reopen=WM_APP+4, RetryEngine=WM_APP+5;
 static HWND window{}, reporter{};
 static bool software=false;
+static wstring startupFailures;
 static bool probe=false,ready=false,idle=false,client=false,allowReuse=false;
 static fs::path profile, document, pending;
+// The WPF reader and native builds through 0.4.1 used the same browser
+// directory. Reuse it on upgrade only while it accepts our options.
+enum class BrowserData { Legacy, Portable, Alternate };
+static BrowserData browserData=BrowserData::Portable;
+static fs::path browserFolder() {
+    switch (browserData) {
+    case BrowserData::Legacy: return profile/L"WebView2";
+    case BrowserData::Alternate: return profile/L"WebView2-Alternate";
+    default: return profile/L"WebView2-Portable";
+    }
+}
 static wstring mode=L"auto", className, pendingAnchor;
 static int version=0;
 static ULONGLONG started=0;
@@ -224,7 +236,7 @@ static void completeProbe(const wstring& data) {
                            FILE_ATTRIBUTE_NORMAL,TRUE,nullptr,&png)))
             capture=L"\""+file.generic_wstring()+L"\"";
     }
-    auto json=L"{\"softwareRequested\":"+to_wstring(int(software))+L","+startup.json()+L",\"engineMs\":"+to_wstring(engineMs)+L",\"readyMs\":"+to_wstring(readyMs)+
+    auto json=L"{\"startupFailures\":\""+startupFailures+L"\",\"softwareRequested\":"+to_wstring(int(software))+L","+startup.json()+L",\"engineMs\":"+to_wstring(engineMs)+L",\"readyMs\":"+to_wstring(readyMs)+
         L",\"firstMs\":"+to_wstring(firstMs)+L",\"totalMs\":"+to_wstring(total)+L",\"capture\":"+capture+L",\"data\":"+data+L"}";
     if (!png) {report(json);return;}
     auto callback=Callback<ICoreWebView2CapturePreviewCompletedHandler>(
@@ -296,11 +308,22 @@ static void resize() {
 // The offline reader uses HTML, SVG and raster images. Software drawing
 // avoids waiting on the GPU for the first frames. Retry with unmodified
 // WebView options if this profile/runtime does not accept the option.
-static void engineFailed() {
-    PostMessageW(window,software?RetryEngine:BrowserFallback,0,0);
+static void engineFailed(const wchar_t* step,HRESULT hr) {
+    wchar_t code[16]{};
+    swprintf_s(code,L"0x%08X",unsigned(FAILED(hr)?hr:E_POINTER));
+    if (!startupFailures.empty()) startupFailures+=L", ";
+    startupFailures+=browserFolder().filename().wstring()+(software?L"/software/":L"/default/")+step+L" "+code;
+    if (hr==HRESULT_FROM_WIN32(ERROR_INVALID_STATE) && browserData!=BrowserData::Alternate) {
+        // Changing GPU options alone cannot resolve an incompatible browser
+        // already serving this folder. Never remove, copy or unlock a live profile.
+        browserData=browserData==BrowserData::Legacy?BrowserData::Portable:BrowserData::Alternate;
+        PostMessageW(window,RetryEngine,software,0);
+    } else {
+        PostMessageW(window,software?RetryEngine:BrowserFallback,0,0);
+    }
 }
 static HRESULT controllerReady(HRESULT hr,ICoreWebView2Controller* result) {
-    if (FAILED(hr) || !result) {engineFailed();return S_OK;}
+    if (FAILED(hr) || !result) {engineFailed(L"controller",hr);return S_OK;}
     controller=result;
     engineMs=elapsed();
     controller->get_CoreWebView2(&core);
@@ -334,11 +357,12 @@ static HRESULT controllerReady(HRESULT hr,ICoreWebView2Controller* result) {
     return S_OK;
 }
 static HRESULT engineReady(HRESULT hr,ICoreWebView2Environment* result) {
-    if (FAILED(hr) || !result) {engineFailed();return S_OK;}
+    if (FAILED(hr) || !result) {engineFailed(L"environment",hr);return S_OK;}
     startup.envReady=elapsed();
     environment=result;
     auto cb=Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(controllerReady);
-    if (FAILED(environment->CreateCoreWebView2Controller(window,cb.Get()))) engineFailed();
+    hr=environment->CreateCoreWebView2Controller(window,cb.Get());
+    if (FAILED(hr)) engineFailed(L"createController",hr);
     else prepareStartup();
     return S_OK;
 }
@@ -351,14 +375,18 @@ static void launchEngine(bool preferSoftware) {
     }
     software=options!=nullptr;
     auto cb=Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(engineReady);
-    if(FAILED(CreateCoreWebView2EnvironmentWithOptions(nullptr,(profile/L"WebView2").c_str(),
-            options.Get(),cb.Get()))) engineFailed();
+    const HRESULT hr=CreateCoreWebView2EnvironmentWithOptions(nullptr,browserFolder().c_str(),
+            options.Get(),cb.Get());
+    if(FAILED(hr)) engineFailed(L"createEnvironment",hr);
 }
 
 // Fallback for computers without WebView2. Only app assets are written, never the user's file.
 static void fallback() {
     try {
-        if (probe && env(L"MDQL_BROWSER_ONLY")!=L"1") throw std::runtime_error("no WebView2");
+        if (probe && env(L"MDQL_BROWSER_ONLY")!=L"1") {
+            report(L"{\"error\":\"WebView2: "+startupFailures+L"\"}");
+            return;
+        }
         auto dir=profile/L"BrowserReader";
         fs::create_directories(dir/L"fonts");
         for (const auto& [name,entry]:assets::files) {
@@ -372,7 +400,9 @@ static void fallback() {
             PostMessageW(window,Finish,0,0);
             return;
         }
-        MessageBoxW(window,L"未能启动 WebView2。即将打开离线浏览器阅读页，请在页面中选择或拖入文档。浏览器无法自动访问旁边的图片文件。",
+        wstring info=L"未能启动 WebView2。即将打开离线浏览器阅读页，请在页面中选择或拖入文档。浏览器无法自动访问旁边的图片文件。";
+        if (!startupFailures.empty()) info+=L"\n\n启动诊断："+startupFailures;
+        MessageBoxW(window,info.c_str(),
             L"MarkDownQuickLook",MB_ICONINFORMATION);
         if (INT_PTR(ShellExecuteW(nullptr,L"open",(dir/L"index.html").c_str(),nullptr,nullptr,SW_SHOWNORMAL))<=32)
             throw std::runtime_error("browser");
@@ -441,7 +471,7 @@ static LRESULT CALLBACK procedure(HWND hwnd,UINT msg,WPARAM w,LPARAM l) {
     case Pick: pickDocument();return 0;
     case RetryEngine:
         environment.Reset();
-        launchEngine(false);
+        launchEngine(w!=0);
         return 0;
     case BrowserFallback: fallback();return 0;
     case WM_CLOSE:
@@ -531,6 +561,8 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR,int) {
         CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
         profile=fs::path(env(L"LOCALAPPDATA"))/L"MarkDownQuickLook";
         std::error_code ec;fs::create_directories(profile,ec);
+        if (!fs::exists(browserFolder(),ec) && fs::exists(profile/L"WebView2",ec))
+            browserData=BrowserData::Legacy;
         startup.init=elapsed();
         if (env(L"MDQL_BROWSER_ONLY")==L"1") PostMessageW(window,BrowserFallback,0,0);
         else launchEngine(env(L"MDQL_USE_GPU")!=L"1");
