@@ -2,7 +2,9 @@
 
 面向 Windows 10 / 11 x64 的只读 Markdown 阅读器。拖入本地文档，用大纲定位章节，离线查看 Mermaid 图表、数学公式和高亮代码。阅读器不会改写原文件。
 
-**当前仅提供源码。** 请按[构建与运行](#构建与运行)在本机生成便携版。
+**[下载 Windows x64 便携版 v0.4.2](https://github.com/Gary-Lty/MarkDownQuickLook/releases/download/v0.4.2/MarkDownQuickLook-v0.4.2-win-x64.zip)** · [更新说明](https://github.com/Gary-Lty/MarkDownQuickLook/releases/tag/v0.4.2) · [SHA-256 校验文件](https://github.com/Gary-Lty/MarkDownQuickLook/releases/download/v0.4.2/SHA256SUMS.txt)
+
+解压 ZIP，双击 `MarkDownQuickLook.exe`，拖入文档或按 **Ctrl + O** 打开。完整桌面预览需要 Microsoft Edge WebView2 运行时。便携版未进行数字签名，可用 PowerShell 的 `Get-FileHash` 核对下载包的 SHA-256。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="tests/preview-dark.png">
@@ -59,6 +61,7 @@ Set-Location MarkDownQuickLook
 - 可打开 `.md`、`.markdown`、`.mdown`、`.mkd` 和 `.mdx` 文件。支持 UTF-8、带 BOM 的常见 Unicode 编码和 GB18030 回退。HTML 会经过过滤，嵌入脚本和 MDX 组件不会执行。
 - 本地图片按文档路径解析。网络图片显示为链接，程序不会自动下载。大文件先显示开头片段，全文解析完成后再更新跨段引用和代码块。超过 10 万字符的代码块以纯文本显示。
 - 设置、阅读位置和 WebView2 缓存保存在 `%LOCALAPPDATA%\MarkDownQuickLook`。阅读位置按文件路径记录，最多保留 120 条。移动文档后，旧进度不会自动迁移。
+- 与旧版同时运行时，若 WebView2 数据目录发生冲突，v0.4.2 会自动切换到独立目录并保留原目录。不同目录分别保存排版偏好和阅读位置，首次切换时可能需要重新设置。
 - 程序不会自动更改文件关联。可在阅读设置中为当前用户添加或移除 `.md` 右键菜单。移动 EXE 前请先移除菜单，再从新位置重新添加。
 
 ### 缺少 WebView2 时如何阅读？
@@ -84,12 +87,14 @@ $env:MDQL_USE_GPU = '1'
 
 ```powershell
 ./tests/check.ps1 -ExePath ./portable/MarkDownQuickLook.exe
+./tests/profile-conflict.ps1
 ./tests/reading.ps1
 pwsh -File ./tests/portable.ps1
 ./tests/browser-fallback.ps1
 ```
 
 - `check.ps1` 检查渲染结果、大纲交互、图片解码及源文件哈希，报告写入 `tests/generated/report.json`。[错误恢复样例](samples/错误恢复.md)故意包含损坏的图表、缺图和错误公式。
+- `profile-conflict.ps1` 模拟旧版占用 WebView2 数据目录，检查自动重试、再次启动和本地图片渲染。
 - `reading.ps1` 单独编译测试程序，验证设置、外部修改刷新和跨进程恢复。
 - `portable.ps1` 在隔离目录验证单文件运行，并生成 `browser-fallback.ps1` 所需的备用页。后者通过无界面 Edge 检查离线渲染，可用 `-Browser` 指定浏览器路径。
 - `./tests/startup.ps1 -Repeat 10` 测量首屏耗时，可加 `-Baseline <旧版EXE路径>` 交替对比。`./tests/scroll.ps1` 对比不同绘制模式的滚动帧间隔。测量方法见[测试记录](tests/results.md)。
