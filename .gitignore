@@ -1,0 +1,13 @@
+src/bin/
+src/obj/
+renderer/node_modules/
+renderer/dist/
+release/
+standalone/
+portable/
+/dist/
+/MarkDownQuickLook*.zip
+native/obj/
+tests/generated/
+*.exe
+.vs/

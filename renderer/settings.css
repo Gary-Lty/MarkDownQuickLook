@@ -1,0 +1,53 @@
+#preferences{width:min(760px,94vw);height:min(590px,91vh);max-width:none;max-height:none;padding:0;color:var(--fg);background:var(--bg);border:1px solid var(--line);box-shadow:0 14px 52px #0003;font:14px/1.5 "Segoe UI","Microsoft YaHei UI",sans-serif;border-radius:15px;cursor:auto}
+#preferences[open]{display:flex;flex-direction:column}
+#preferences::backdrop{background:#16151448}
+#preferences header,#preferences footer{display:flex;align-items:center;gap:14px;padding:14px 20px}
+#preferences header{border-bottom:1px solid var(--line)}
+#preferences header strong{font-size:17px;white-space:nowrap}
+#preferences input,#preferences select{color:var(--fg);font:inherit;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 10px;min-width:0}
+#preferences input[type=search]{margin-left:auto;width:min(255px,52%);background:var(--block)}
+#preferences .dismiss{font-size:23px;line-height:1;border:none;padding:6px}
+#preferences .panel{display:flex;flex:1;min-height:0}
+#preferences .categories{width:145px;flex-shrink:0;padding:15px 10px;background:var(--block);border-right:1px solid var(--line)}
+#preferences .categories button{display:flex;align-items:center;gap:12px;text-align:left;width:100%;padding:10px 16px;margin:2px 0 5px;border:none;background:transparent}
+#preferences .categories svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#preferences .categories button:hover,#preferences .categories button.chosen,#preferences button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 12%,var(--bg));color:var(--accent)}
+#preferences .fields{flex:1;min-width:0;padding:0 24px 16px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#preferences h2{font-size:16px;margin:20px 0 4px;padding:0 0 10px;color:var(--fg)}
+#preferences .opt:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;min-height:50px;border-bottom:1px solid var(--line)}
+#preferences .opt:last-child{border:none}
+#preferences .opt small{display:block;color:var(--mute);font-size:12px;margin-top:3px}
+#preferences button,#preferences kbd{white-space:nowrap}
+#preferences button:disabled{opacity:.5;cursor:default}
+#preferences kbd{font:13px/1.5 "Segoe UI",sans-serif;padding:2px 8px;background:var(--block);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px}
+#preferences .stepper,#preferences .segments{display:flex;align-items:center;gap:4px;color:var(--mute);font-size:13px}
+#preferences .stepper button{min-width:29px;font-size:16px;line-height:21px;padding:3px 6px}
+#preferences .stepper button:first-child:not(:only-child):nth-last-child(4){font-size:12px;margin-right:4px}
+#preferences .stepper input{width:52px;text-align:center;padding:5px 0;appearance:textfield}
+#preferences .stepper input::-webkit-inner-spin-button{appearance:none}
+#preferences .stepper input:disabled{opacity:.45}
+#preferences select{max-width:52%;width:210px}
+#preferences .segments{padding:3px;background:var(--block);border-radius:9px}
+#preferences .segments button{background:transparent;border:0}
+#preferences .segments button[aria-pressed=true]{background:var(--bg);color:var(--accent);box-shadow:0 1px 3px #0002}
+#preferences button[role=switch]{background:color-mix(in srgb,var(--mute) 55%,transparent);padding:3px;border-radius:16px;width:38px;flex-shrink:0;border:none}
+#preferences button[role=switch]::before{content:"";display:block;background:white;width:16px;height:16px;border-radius:50%;box-shadow:0 1px 2px #0002}
+#preferences button[aria-checked=true]{background:var(--accent)}
+#preferences button[aria-checked=true]::before{transform:translateX(16px);background:var(--bg)}
+#preferences .example:not([hidden]){display:block;padding:20px;background:var(--block);margin-top:16px;border-radius:10px;overflow-wrap:anywhere}
+#preferences .example b{font-size:13px;color:var(--mute)}
+#preferences .example div{font:var(--size)/var(--leading) var(--bodyFont);letter-spacing:var(--spacing);margin:var(--paragraph) 0}
+#preferences .example code{font:var(--codeSize) var(--codeFont);background:var(--bg)}
+#preferences footer{border-top:1px solid var(--line)}
+#preferences footer span{margin-left:auto;color:var(--mute);font-size:12px}
+#preferences .done{color:var(--bg);background:var(--accent);border-color:transparent;padding:6px 20px}
+@media(max-width:675px){
+ #preferences .panel{flex-direction:column}
+ #preferences .categories{width:auto;display:flex;overflow:auto;padding:6px;border:0}
+ #preferences .categories svg{display:none}
+ #preferences .categories button{margin:0;font-size:13px;justify-content:center;padding:6px}
+ #preferences .fields{padding-inline:12px}
+ #preferences .opt:not([hidden]){flex-wrap:wrap}
+ #preferences footer span{display:none}
+ #preferences footer{justify-content:space-between}
+}
